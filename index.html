@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doctrine in Symfony: Entities and CRUD | Demo</title>
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://blog.zimin.dev/symfony-doctrine-entities-create-read-update-delete/">
+  <style>
+    /* demo page: background, font and form controls */
+    :root { color-scheme: dark; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; font: 1rem/1.5 system-ui, sans-serif; color: #e6edf3; background: #0d1117; }
+    a { color: #79c0ff; }
+    code { padding: 2px 6px; background: #21262d; border-radius: 5px; }
+    button { padding: 11px 20px; font: inherit; color: #fff; background: #1f6feb; border: 0; border-radius: 10px; cursor: pointer; }
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea { padding: 10px 12px; font: inherit; border: 2px solid #484f58; border-radius: 10px; }
+  </style>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<label for="code">Change the code and press Run (or Ctrl+Enter). Helpers of this demo: service(), create_tables()</label>
+<textarea id="code" rows="16" spellcheck="false" autocapitalize="off">&lt;?php
+namespace App;
+
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity]
+class Product
+{
+    #[ORM\Id, ORM\GeneratedValue, ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\Column]
+    private \DateTimeImmutable $createdAt;
+
+    public function __construct(
+        #[ORM\Column(length: 80)] private string $name,
+        #[ORM\Column] private int $cents,
+    ) {
+        $this-&gt;createdAt = new \DateTimeImmutable();
+    }
+
+    public function getId(): ?int { return $this-&gt;id; }
+    public function getName(): string { return $this-&gt;name; }
+    public function getPrice(): float { return $this-&gt;cents / 100; }
+
+    public function changePrice(int $cents): void
+    {
+        if ($cents &lt;= 0) {
+            throw new \InvalidArgumentException('The price must be positive');
+        }
+        $this-&gt;cents = $cents;
+    }
+}
+
+create_tables();
+$em = service(EntityManagerInterface::class);
+
+$coffee = new Product('Coffee', 24050);
+$em-&gt;persist($coffee);                      // remember it
+$em-&gt;persist(new Product('Tea', 8000));
+echo 'Before flush: '; var_dump($coffee-&gt;getId());
+$em-&gt;flush();                               // now the SQL has gone
+echo 'After flush:  '; var_dump($coffee-&gt;getId());
+
+$coffee-&gt;changePrice(26000);
+$em-&gt;flush();                               // UPDATE, without persist
+
+$products = $em-&gt;getRepository(Product::class);
+$em-&gt;clear();                               // forget the objects, read again
+foreach ($products-&gt;findBy([], ['name' =&gt; 'DESC']) as $product) {
+    printf("%d. %s: %.2f UAH\n", $product-&gt;getId(), $product-&gt;getName(), $product-&gt;getPrice());
+}
+
+$em-&gt;remove($products-&gt;findOneBy(['name' =&gt; 'Tea']));
+$em-&gt;flush();
+echo 'Left: ', $products-&gt;count(), "\n";
+echo 'One object: '; var_dump($products-&gt;find(1) === $products-&gt;find(1));</textarea>
+<button type="button" id="run">▶ Run</button>
+<span id="status" role="status">A saved result. Run downloads PHP and Symfony (9 MB)</span>
+<pre id="output" tabindex="0">
+Before flush: NULL
+After flush:  int(1)
+2. Tea: 80.00 UAH
+1. Coffee: 260.00 UAH
+Left: 1
+One object: bool(true)
+</pre>
+  <script src="script.js"></script>
+</body>
+</html>
